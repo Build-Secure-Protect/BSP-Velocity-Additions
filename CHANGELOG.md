@@ -4,6 +4,34 @@ All notable changes to BSP-Velocity Additions. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-16
+
+### Added
+- **A public player count for the website (website request 21, decision D47).** `GET /status` answers `{"online": N, "max": M}`: the players on the network, without silent staff, and the proxy's `show-max-players`. Nothing else is shown: no names, servers or versions.
+  - **Headers:** `Content-Type: application/json` and `Cache-Control: public, max-age=30`. CORS is allowed for the website's origins, with `OPTIONS` preflight answered. Any other method gets 405, any other path 404.
+  - **Where:** on the plugin's small web server, the one behind the Fourthwall webhook (port 8765), which the webhook and the count now share. The webhook keeps its path, signature check and answers. With the count off, the store opens its own server exactly as before.
+  - **Config:** `[status]` in `config.toml` (`enabled` off, `path` `/status`, `allowedOrigins`). It works with the store switched off.
+  - **Public at** `https://status.buildsecureprotect.com/status` once its Cloudflare hostname is added (`docs/STATUS.md`).
+  - **Audit before release (2026-12-16):** the answer is now worked out at most once every 5 s, since the endpoint is public, and its two server threads are shut down with the proxy.
+  - **Not tested live.**
+
+## [0.3.3] - 2026-11-27
+
+### Fixed
+- **A store that cannot start no longer disappears (bug B18).** One mistake in `store-rewards.toml` used to switch the whole store off with a single console line, so players saw "no such command" and orders were not taken in. When the store is switched on but cannot start (a broken `store-rewards.toml` or `store.toml`, missing secrets, unusable database settings):
+  - it still stays off, so nothing is given wrongly;
+  - `/store` answers "The store is not available right now";
+  - `/storeadmin` tells staff why;
+  - staff with `bsp.shop.admin` are told when they join the network.
+
+  A broken `store.toml` no longer counts as switched off. New line `storeAdmin.storeOff` in `messages.toml`.
+
+### Changed
+- **`store-rewards.toml` mistakes are caught when it loads (B18):**
+  - **Refused, with the fix named:** a command using `lpv` (it only exists on the proxy; game servers have `lp`), and a command using a player selector `@p`, `@a`, `@r`, `@s` or `@e` (from a game server's console they pick the wrong player; use `{player}`).
+  - **Warned about, but kept:** items (`give`) with `requireOnline = false` (lost when the player is offline) or `safeToRetry = true` (given twice on a retry), and `addtemp … accumulate` with `safeToRetry = true` (time added twice).
+  - `/storeadmin reload` reports how many warnings there were.
+
 ## [0.3.2] - 2026-11-24
 
 ### Added

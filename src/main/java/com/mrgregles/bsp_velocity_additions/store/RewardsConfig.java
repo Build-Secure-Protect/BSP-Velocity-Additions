@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * What each Fourthwall product variant (by SKU) and membership tier (by tier id) gives: {@code store-rewards.toml}.
@@ -20,7 +22,8 @@ import java.util.function.Predicate;
  * filled with sample values, passes BSP-Server Shop's checks. A reward that fails is left out with one error line, so
  * nothing is ever written that a backend would refuse.
  */
-public record RewardsConfig(Map<String, Reward> products, Map<String, Reward> memberships, List<String> problems) {
+public record RewardsConfig(Map<String, Reward> products, Map<String, Reward> memberships, List<String> problems,
+                            List<String> warnings) {
 
     public static final String FILE_NAME = "store-rewards.toml";
 
@@ -35,7 +38,7 @@ public record RewardsConfig(Map<String, Reward> products, Map<String, Reward> me
     }
 
     public static RewardsConfig empty() {
-        return new RewardsConfig(Map.of(), Map.of(), List.of());
+        return new RewardsConfig(Map.of(), Map.of(), List.of(), List.of());
     }
 
     public Optional<Reward> product(String sku) {
@@ -64,13 +67,15 @@ public record RewardsConfig(Map<String, Reward> products, Map<String, Reward> me
 
     static RewardsConfig parse(Toml toml, Predicate<String> serverExists) {
         List<String> problems = new ArrayList<>();
-        Map<String, Reward> products = section(toml, "products", Kind.PRODUCT, serverExists, problems);
-        Map<String, Reward> memberships = section(toml, "memberships", Kind.MEMBERSHIP, serverExists, problems);
-        return new RewardsConfig(Collections.unmodifiableMap(products), Collections.unmodifiableMap(memberships), List.copyOf(problems));
+        List<String> warnings = new ArrayList<>();
+        Map<String, Reward> products = section(toml, "products", Kind.PRODUCT, serverExists, problems, warnings);
+        Map<String, Reward> memberships = section(toml, "memberships", Kind.MEMBERSHIP, serverExists, problems, warnings);
+        return new RewardsConfig(Collections.unmodifiableMap(products), Collections.unmodifiableMap(memberships), List.copyOf(problems),
+                List.copyOf(warnings));
     }
 
     private static Map<String, Reward> section(Toml toml, String name, Kind kind, Predicate<String> serverExists,
-                                               List<String> problems) {
+                                               List<String> problems, List<String> warnings) {
         Map<String, Reward> out = new LinkedHashMap<>();
         Toml table = toml.getTable(name);
         if (table == null) {
@@ -84,7 +89,11 @@ public record RewardsConfig(Map<String, Reward> products, Map<String, Reward> me
                 continue;
             }
             try {
-                out.put(key, reward(kind, key, raw, serverExists));
+                Reward r = reward(kind, key, raw, serverExists);
+                out.put(key, r);
+                for (String w : warningsFor(r)) {
+                    warnings.add(where + " " + w);
+                }
             } catch (IllegalArgumentException ex) {
                 problems.add(where + " " + ex.getMessage() + "; left out");
             }
@@ -118,6 +127,31 @@ public record RewardsConfig(Map<String, Reward> products, Map<String, Reward> me
         return new Reward(kind, key, display.trim(), target, requireOnline, safeToRetry, perQuantity, grant, revoke);
     }
 
+    /** "lpv" and player selectors, which can never be right in a command a game server's console runs (B18). */
+    private static final Pattern LPV = Pattern.compile("^/?\\s*lpv\\s", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SELECTOR = Pattern.compile("(?:^|\\s)(@[parse])(?=\\[|\\s|$)");
+    private static final Pattern GIVE = Pattern.compile("^/?\\s*(?:minecraft:)?give\\s", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ADD_TIME = Pattern.compile("\\baddtemp\\b.*\\baccumulate\\b", Pattern.CASE_INSENSITIVE);
+
+    /** Mistakes that are kept but reported (B18): items that can be lost or given twice, time added twice. */
+    static List<String> warningsFor(Reward r) {
+        List<String> out = new ArrayList<>();
+        boolean gives = r.grant().stream().anyMatch(c -> GIVE.matcher(c.trim()).find());
+        boolean addsTime = r.grant().stream().anyMatch(c -> ADD_TIME.matcher(c).find());
+        if (gives && !r.requireOnline()) {
+            out.add("gives items with requireOnline = false: a player who is offline when it runs loses them. "
+                    + "Set requireOnline = true.");
+        }
+        if (gives && r.safeToRetry()) {
+            out.add("gives items with safeToRetry = true: a retry after a crash would give them twice. Set safeToRetry = false.");
+        }
+        if (addsTime && r.safeToRetry()) {
+            out.add("adds time with addtemp … accumulate and safeToRetry = true: a retry would add the time twice. "
+                    + "Set safeToRetry = false.");
+        }
+        return out;
+    }
+
     private static List<String> commands(Map<?, ?> raw, String field, String key) {
         Object value = raw.get(field);
         if (value == null) {
@@ -135,6 +169,15 @@ public record RewardsConfig(Map<String, Reward> products, Map<String, Reward> me
             if (!unknown.isEmpty()) {
                 throw new IllegalArgumentException("has " + field + " command " + (i + 1) + " with unknown placeholder(s) "
                         + String.join(", ", unknown) + " (known: {player} {uuid} {quantity} {order} {sku})");
+            }
+            if (LPV.matcher(s.trim()).find()) {
+                throw new IllegalArgumentException("has " + field + " command " + (i + 1) + " starting with lpv, which only "
+                        + "exists on the proxy; these commands run on a game server, where it is lp instead");
+            }
+            Matcher selector = SELECTOR.matcher(s);
+            if (selector.find()) {
+                throw new IllegalArgumentException("has " + field + " command " + (i + 1) + " with " + selector.group(1)
+                        + ", which from a game server's console picks the wrong player; use {player} instead");
             }
             String problem = Commands.problem(Commands.fill(s, Commands.sample(key)));
             if (problem != null) {

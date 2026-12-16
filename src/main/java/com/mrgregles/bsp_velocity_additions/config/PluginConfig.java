@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
  */
 public record PluginConfig(LastServer lastServer, JoinLeave joinLeave, TabList tabList, Players players, Chat chat,
                            Discord discord, JourneyMap journeyMap, NetworkKick networkKick, ChatHistory chatHistory,
-                           PlayerReset playerReset, SeasonReset seasonReset) {
+                           PlayerReset playerReset, SeasonReset seasonReset, Status status) {
 
     public static final String FILE_NAME = "config.toml";
 
@@ -146,10 +146,21 @@ public record PluginConfig(LastServer lastServer, JoinLeave joinLeave, TabList t
         public static final SeasonReset DEFAULTS = new SeasonReset(true);
     }
 
+    /**
+     * The website's public player count (website request 21, decision D47): {@code GET <path>} on the plugin's web server
+     * (the one behind the Fourthwall webhook, {@code [http]} in store.toml) answers {@code {"online":N,"max":M}}. Off by
+     * default. {@code allowedOrigins}: the sites whose pages may read it; "*" allows any.
+     */
+    public record Status(boolean enabled, String path, List<String> allowedOrigins) {
+
+        public static final Status DEFAULTS = new Status(false, "/status",
+                List.of("https://buildsecureprotect.com", "https://www.buildsecureprotect.com"));
+    }
+
     public static PluginConfig defaults() {
         return new PluginConfig(LastServer.DEFAULTS, JoinLeave.DEFAULTS, TabList.DEFAULTS, Players.DEFAULTS, Chat.DEFAULTS,
                 Discord.DEFAULTS, JourneyMap.DEFAULTS, NetworkKick.DEFAULTS, ChatHistory.DEFAULTS, PlayerReset.DEFAULTS,
-                SeasonReset.DEFAULTS);
+                SeasonReset.DEFAULTS, Status.DEFAULTS);
     }
 
     /** Creates the file from the template when it is missing, then reads it. A broken file falls back to the defaults. */
@@ -179,7 +190,8 @@ public record PluginConfig(LastServer lastServer, JoinLeave joinLeave, TabList t
                 parseTabList(toml.getTable("tabList")), parsePlayers(toml.getTable("players")), parseChat(toml.getTable("chat")),
                 discord, parseJourneyMap(toml.getTable("journeyMap")),
                 parseNetworkKick(toml.getTable("networkKick")), parseChatHistory(toml.getTable("chatHistory")),
-                parsePlayerReset(toml.getTable("playerReset"), discord), parseSeasonReset(toml.getTable("seasonReset")));
+                parsePlayerReset(toml.getTable("playerReset"), discord), parseSeasonReset(toml.getTable("seasonReset")),
+                parseStatus(toml.getTable("status")));
     }
 
     private static SeasonReset parseSeasonReset(Toml section) {
@@ -216,6 +228,26 @@ public record PluginConfig(LastServer lastServer, JoinLeave joinLeave, TabList t
                 section.getBoolean("enabled", d.enabled()),
                 (int) Math.min(500L, Math.max(1L, section.getLong("lines", (long) d.lines()))),
                 (int) Math.min(1440L, Math.max(1L, section.getLong("maxAgeMinutes", (long) d.maxAgeMinutes()))));
+    }
+
+    private static Status parseStatus(Toml section) {
+        Status d = Status.DEFAULTS;
+        if (section == null) {
+            return d;
+        }
+        String path = section.getString("path", d.path()).trim();
+        if (path.isEmpty()) {
+            path = d.path();
+        }
+        if (!path.startsWith("/")) {
+            path = "/" + path;
+        }
+        List<String> origins = d.allowedOrigins();
+        if (section.contains("allowedOrigins")) {
+            origins = section.getList("allowedOrigins", List.<Object>of()).stream().map(String::valueOf).map(String::trim)
+                    .filter(o -> !o.isEmpty()).toList();
+        }
+        return new Status(section.getBoolean("enabled", d.enabled()), path, List.copyOf(origins));
     }
 
     private static NetworkKick parseNetworkKick(Toml section) {

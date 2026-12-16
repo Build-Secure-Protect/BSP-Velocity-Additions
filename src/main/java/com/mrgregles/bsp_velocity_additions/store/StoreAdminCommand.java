@@ -235,8 +235,9 @@ public final class StoreAdminCommand implements SimpleCommand {
             RewardsConfig r = controls.reload();
             source.sendMessage(messages.render(P + "reloaded", Placeholder.unparsed("products", Integer.toString(r.products().size())),
                     Placeholder.unparsed("memberships", Integer.toString(r.memberships().size())),
-                    Placeholder.unparsed("problems", r.problems().isEmpty() ? "" : ", " + r.problems().size()
-                            + " left out (see the console)")));
+                    Placeholder.unparsed("problems", (r.problems().isEmpty() ? "" : ", " + r.problems().size()
+                            + " left out (see the console)") + (r.warnings().isEmpty() ? "" : ", " + r.warnings().size()
+                            + " warning(s) (see the console)"))));
         } catch (Exception e) {
             source.sendMessage(messages.render(P + "reloadFailed", Placeholder.unparsed("reason", String.valueOf(e.getMessage()))));
         }

@@ -34,6 +34,8 @@ mc-main: cloudflared ──> 172.18.0.1:8765 ──(Pterodactyl allocation)─�
   - Mistakes it catches: a target server not in `velocity.toml` (names are compared exactly), an unknown placeholder, a line break or `§` in a command, a missing `displayName`.
   - LuckPerms groups named in `lp user … parent add|remove|set <group>` are checked against LuckPerms-Velocity.
 - **`messages.toml`** holds the `[store]` and `[storeAdmin]` text.
+- **Mistakes caught when the file loads:** a reward using `lpv` or a player selector (`@p`, `@a`, `@r`, `@s`, `@e`) is refused, and the error names the fix. Warnings are logged, but the reward is kept, for items (`give`) with `requireOnline = false` or `safeToRetry = true`, and for `addtemp … accumulate` with `safeToRetry = true`.
+- **When the store is switched on but cannot start** (a broken file, missing secrets, unusable database settings), it stays off. `/store` answers "not available", `/storeadmin` gives the reason, and staff with `bsp.shop.admin` are told when they join.
 - `/storeadmin reload` re-reads both store files. The sections marked "restart" in `store.toml` need a proxy restart.
 
 ## Secrets (never in a file)

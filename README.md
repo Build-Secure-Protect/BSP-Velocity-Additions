@@ -54,6 +54,9 @@ Companion to the BSP Forge mods on the backends: BSP-Core, BSP-Region Guard, BSP
 | `chat.useBackendFormatting` | `true` | Show the line as the speaker's server formatted it. Off: a plain `<Name> text`. |
 | `chat.logToConsole` | `true` | Print relayed lines to the proxy console with their server. |
 | `seasonReset.enabled` | `true` | On BSP-Core's `/bsp season reset`, disconnect every player and forget every last server. Needs `playerReset.enabled`, whose Redis subscription it shares. |
+| `status.enabled` | `false` | The website's public player count: `GET <path>` answers `{"online": N, "max": M}`. It is served on the plugin's web server, whose address is `[http]` in `store.toml` (0.0.0.0:8765), and works with the store switched off. See `docs/STATUS.md`. |
+| `status.path` | `/status` | Where the count is answered. Must differ from the store webhook's path. |
+| `status.allowedOrigins` | `["https://buildsecureprotect.com", "https://www.buildsecureprotect.com"]` | Websites whose pages may read the count (CORS). `"*"` allows any. |
 
 A section missing from an older `config.toml` runs with its defaults; copy it from the template inside the jar to see the keys.
 
@@ -75,7 +78,9 @@ For a headless check, `tools/local_proxy.sh` copies the jar into a local Velocit
 
 ## Documents
 
-- `docs/API.md`: what other plugins may call.
+- `docs/API.md`: what other plugins and the website may call.
+- `docs/STATUS.md`: the website's player count and its Cloudflare hostname.
+- `docs/STORE.md`: the Fourthwall store.
 - `docs/TESTING.md`: dated checklists of what is built but still to be tried on the live proxy.
 - `CHANGELOG.md`.
 

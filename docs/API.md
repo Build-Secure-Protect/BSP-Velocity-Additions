@@ -32,3 +32,22 @@ Bytes on these channels from a client are dropped, and nothing on them is forwar
 FriendlyByteBuf encodings: version (byte, 1), kind (Utf: VarInt byte length then UTF-8), then for kind `kick`: the player (UUID as two big-endian longs) and the reason (Utf, Component JSON as `Component.Serializer.toJson` writes it).
 
 `kick`: the proxy disconnects that player from the network with the reason (no failover to another server) and logs `[server] kicked <name>: <plain reason>`. A player who is no longer online is ignored. Reason JSON it cannot read becomes vanilla's `multiplayer.disconnect.kicked` ("Kicked by an operator"). `[networkKick] enabled = false` in `config.toml` switches the kick off; the channel stays registered and its messages are dropped unread (never passed on to the client), and the sender should then kick the player itself (Server Utilities does so after 3 s).
+
+## HTTP: the public player count (website request 21, decision D47)
+
+`GET /status` (`status.path` in `config.toml`) on the plugin's web server, the same one that receives Fourthwall's webhook (`[http]` in `store.toml`, 0.0.0.0:8765 in the proxy's container). Off by default (`status.enabled`). Public through Cloudflare at `https://status.buildsecureprotect.com/status` (setup in `docs/STATUS.md`).
+
+| Request | Answer |
+|---|---|
+| `GET` | `200`, `Content-Type: application/json`, `Cache-Control: public, max-age=30`, body `{"online":12,"max":200}` and nothing else |
+| `OPTIONS` (CORS preflight) | `204`, `Access-Control-Allow-Methods: GET, OPTIONS`, `Access-Control-Max-Age: 86400` |
+| any other method | `405`, `Allow: GET, OPTIONS` |
+| any other path | `404` (the webhook's own path keeps its answers) |
+
+- **`online`:** players connected to a game server, leaving out players with the join-and-leave silent permission (`joinLeave.silentPermission`, default `bspva.joinleave.silent`). A player still connecting is not counted.
+- **`max`:** the proxy's `show-max-players`.
+- **CORS:** `Access-Control-Allow-Origin` echoes the request's `Origin` when it is in `status.allowedOrigins` (compared without case or a trailing slash), with `Vary: Origin`. With `"*"` in the list it is `*`. Any other origin gets no CORS header, so a browser on another site cannot read the answer; a direct request still can.
+- **Not included:** names, servers, versions or anything else.
+- **Load:** the answer is worked out at most once every 5 s and reused in between, so the work stays bounded however often the public endpoint is asked.
+- **Before the store has connected** (status on, store still connecting or off), the webhook's path answers 404. Fourthwall counts that as a failed delivery and retries, the same as the refused connection it got before.
+

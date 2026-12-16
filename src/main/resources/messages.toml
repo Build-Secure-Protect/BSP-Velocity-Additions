@@ -156,6 +156,8 @@ resyncFailed = "<red>Resync failed: <reason>"
 reloaded = "<green>Store config reloaded: <products> product(s), <memberships> membership tier(s)<problems>."
 reloadFailed = "<red>Reload failed; the old config stays: <reason>"
 staffWarning = "<red>[Store]</red> <yellow><text>"
+# Shown to staff (/storeadmin and on joining) when the store is switched on but could not start.
+storeOff = "<red>[Store]</red> <yellow>The store is off: <reason>. Fix it and restart the proxy."
 
 [seasonReset]
 # The disconnect screen every player sees when BSP-Core's /bsp season reset reaches the proxy. The same words and

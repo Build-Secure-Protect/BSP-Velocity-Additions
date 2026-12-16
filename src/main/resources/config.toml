@@ -103,6 +103,18 @@ redisUser = ""
 # their last server, and an online player kicked by a backend may be moved to another server that is remembered.
 enabled = true
 
+[status]
+# The website's public player count (its request 21, decision D47). On: GET <path> on the plugin's small web server
+# (the one behind the Fourthwall webhook; its address and port are [http] in store.toml) answers
+# {"online": N, "max": M}: the players on the network, leaving out staff with the joinLeave silent permission, and the
+# proxy's show-max-players. Nothing else is shown: no names, servers or versions. Browsers cache it for 30 s.
+# Works with the store switched off too. Off by default; a restart is needed after changing this section.
+enabled = false
+# Must differ from the webhook's path (store.toml [http] path).
+path = "/status"
+# Websites whose pages may read the count (CORS). "*" allows any site.
+allowedOrigins = ["https://buildsecureprotect.com", "https://www.buildsecureprotect.com"]
+
 [networkKick]
 # Kicks a game server asks for (BSP-Server Utilities: the staff web panel, the AFK kick, a failed presence check).
 # The server sends the request on bsp_server_utilities:proxy over the player's own connection; the proxy disconnects

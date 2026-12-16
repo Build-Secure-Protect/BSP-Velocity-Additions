@@ -13,7 +13,10 @@ import com.mrgregles.bsp_velocity_additions.joinleave.JoinLeaveFeature;
 import com.mrgregles.bsp_velocity_additions.players.PlayersCommand;
 import com.mrgregles.bsp_velocity_additions.reset.PlayerResetFeature;
 import com.mrgregles.bsp_velocity_additions.reset.SeasonResetFeature;
+import com.mrgregles.bsp_velocity_additions.store.StoreConfig;
 import com.mrgregles.bsp_velocity_additions.store.StoreFeature;
+import com.mrgregles.bsp_velocity_additions.web.StatusEndpoint;
+import com.mrgregles.bsp_velocity_additions.web.WebServer;
 import com.mrgregles.bsp_velocity_additions.tablist.LuckPermsPrefixes;
 import com.mrgregles.bsp_velocity_additions.tablist.NameFormatter;
 import com.mrgregles.bsp_velocity_additions.tablist.PrefixProvider;
@@ -36,7 +39,10 @@ import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import org.slf4j.Logger;
 
+import java.io.IOException;
 import java.nio.file.Path;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
@@ -69,6 +75,9 @@ public final class BspVelocityAdditions {
     private DiscordFeature discord;
     private PlayerResetFeature playerReset;
     private StoreFeature storeFeature;
+    /** The shared web server, when the status endpoint is on (D47); otherwise the store opens its own. */
+    private WebServer web;
+    private ExecutorService webThreads;
 
     @Inject
     public BspVelocityAdditions(ProxyServer proxy, Logger logger, @DataDirectory Path dataDirectory) {
@@ -150,7 +159,8 @@ public final class BspVelocityAdditions {
             logger.info("journeyMap.enabled is false; JourneyMap world ids come from the servers, if any");
         }
         discord = DiscordFeature.start(config.discord(), messages, dataDirectory, System::getenv, logger).orElse(null);
-        storeFeature = StoreFeature.start(this, proxy, dataDirectory, System::getenv, messages, logger).orElse(null);
+        web = startStatus(config.status());
+        storeFeature = StoreFeature.start(this, proxy, dataDirectory, System::getenv, messages, logger, web).orElse(null);
         SeasonResetFeature seasonReset = null;
         if (config.seasonReset().enabled()) {
             seasonReset = SeasonResetFeature.create(lastServerFeature == null ? null : lastServerFeature::forgetAll,
@@ -161,6 +171,40 @@ public final class BspVelocityAdditions {
         playerReset = PlayerResetFeature.start(config.playerReset(),
                 lastServerFeature == null ? null : lastServerFeature::forget,
                 seasonReset, proxy::getPlayer, System::getenv, logger).orElse(null);
+    }
+
+    /** The website's player count (D47): on the shared web server, at the address in store.toml's [http]. */
+    private WebServer startStatus(PluginConfig.Status status) {
+        if (!status.enabled()) {
+            logger.info("status.enabled is false; no public player count");
+            return null;
+        }
+        StoreConfig.Http http = StoreConfig.load(dataDirectory, logger).http();
+        if (status.path().equals(http.path())) {
+            logger.error("status.path {} is the Fourthwall webhook's path; the player count stays off", status.path());
+            return null;
+        }
+        ExecutorService threads = Executors.newFixedThreadPool(2, r -> {
+            Thread t = new Thread(r, "BSP Web");
+            t.setDaemon(true);
+            return t;
+        });
+        try {
+            WebServer server = WebServer.start(http.bind(), http.port(), threads, logger);
+            String silent = config.joinLeave().hasSilentPermission() ? config.joinLeave().silentPermission() : "";
+            StatusEndpoint endpoint = new StatusEndpoint(() -> StatusEndpoint.count(proxy.getAllPlayers(), silent),
+                    () -> proxy.getConfiguration().getShowMaxPlayers(), status.allowedOrigins(), logger);
+            server.route(status.path(), endpoint::handle);
+            webThreads = threads;
+            logger.info("Public player count: on, GET {} on {}:{} for {}", status.path(), http.bind(), http.port(),
+                    String.join(", ", status.allowedOrigins()));
+            return server;
+        } catch (IOException | RuntimeException e) {
+            threads.shutdown();
+            logger.error("Public player count: could not listen on {}:{} ({}); it stays off", http.bind(), http.port(),
+                    e.toString());
+            return null;
+        }
     }
 
     private void startJourneyMap(PluginConfig.JourneyMap settings) {
@@ -216,6 +260,12 @@ public final class BspVelocityAdditions {
         }
         if (storeFeature != null) {
             storeFeature.stop();
+        }
+        if (web != null) {
+            web.close();
+        }
+        if (webThreads != null) {
+            webThreads.shutdown();
         }
         logger.info("BSP-Velocity Additions stopped");
     }

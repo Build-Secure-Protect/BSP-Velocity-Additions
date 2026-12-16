@@ -55,6 +55,8 @@ public final class StoreFeature {
     private final ProfileLookup profiles;
     private final Map<String, Integer> retries = new ConcurrentHashMap<>();
     private volatile WebhookReceiver receiver;
+    /** The plugin's shared web server when the status endpoint is on (D47); null: the store opens its own. */
+    private volatile com.mrgregles.bsp_velocity_additions.web.WebServer sharedWeb;
     private volatile ScheduledFuture<?> connecting;
     private volatile boolean started;
     /** How often the database is checked; 30 s (tests use less). */
@@ -104,8 +106,15 @@ public final class StoreFeature {
     /** Starts the store, or logs why it stays off. Never throws. */
     public static Optional<StoreFeature> start(Object plugin, ProxyServer proxy, Path dataDirectory, Function<String, String> env,
                                                Messages messages, Logger logger) {
+        return start(plugin, proxy, dataDirectory, env, messages, logger, null);
+    }
+
+    /** With {@code web}, the webhook is served on the plugin's shared web server (status endpoint on, D47). */
+    public static Optional<StoreFeature> start(Object plugin, ProxyServer proxy, Path dataDirectory, Function<String, String> env,
+                                               Messages messages, Logger logger,
+                                               com.mrgregles.bsp_velocity_additions.web.WebServer web) {
         try {
-            return startOrExplain(plugin, proxy, dataDirectory, env, messages, logger);
+            return startOrExplain(plugin, proxy, dataDirectory, env, messages, logger, web);
         } catch (RuntimeException | LinkageError e) {
             logger.error("Store: could not start; the rest of the plugin carries on", e);
             return Optional.empty();
@@ -113,24 +122,36 @@ public final class StoreFeature {
     }
 
     private static Optional<StoreFeature> startOrExplain(Object plugin, ProxyServer proxy, Path dataDirectory,
-                                                         Function<String, String> env, Messages messages, Logger logger) {
-        StoreConfig config = StoreConfig.load(dataDirectory, logger);
+                                                         Function<String, String> env, Messages messages, Logger logger,
+                                                         com.mrgregles.bsp_velocity_additions.web.WebServer web) {
+        StoreConfig config;
+        try {
+            config = StoreConfig.read(dataDirectory, logger); // B18: a broken file is no longer taken as "switched off"
+        } catch (IOException e) {
+            StoreOff.register(plugin, proxy, messages, e.getMessage(), logger);
+            return Optional.empty();
+        }
         Predicate<String> serverExists = exactServer(proxy);
+        if (!config.enabled()) {
+            try {
+                RewardsConfig.load(dataDirectory, serverExists, logger); // writes the template for later
+            } catch (IOException ignored) {
+                // checked when the store is switched on
+            }
+            logger.info("Store: off (enabled = false in {})", StoreConfig.FILE_NAME);
+            return Optional.empty();
+        }
         RewardsConfig rewards;
         try {
             rewards = RewardsConfig.load(dataDirectory, serverExists, logger);
         } catch (IOException e) {
-            logger.error("Store: {}; the store stays off", e.getMessage());
-            return Optional.empty();
-        }
-        if (!config.enabled()) {
-            logger.info("Store: off (enabled = false in {})", StoreConfig.FILE_NAME);
+            StoreOff.register(plugin, proxy, messages, e.getMessage(), logger);
             return Optional.empty();
         }
         Secrets secrets = Secrets.read(env);
         if (!secrets.missing().isEmpty()) {
-            logger.warn("Store: off, missing environment variable(s) {} (set them as egg variables on the proxy's Startup page; "
-                    + "see docs/STORE.md)", String.join(", ", secrets.missing()));
+            StoreOff.register(plugin, proxy, messages, "missing environment variable(s) " + String.join(", ", secrets.missing())
+                    + " (egg variables on the proxy's Startup page; see docs/STORE.md)", logger);
             return Optional.empty();
         }
         report(rewards, logger);
@@ -140,11 +161,12 @@ public final class StoreFeature {
         try {
             db = ShopDatabase.mariadb(config.database(), secrets.dbPassword(), logger);
         } catch (SQLException e) {
-            logger.error("Store: the database settings in {} are not usable ({}); the store stays off", StoreConfig.FILE_NAME,
-                    e.getMessage());
+            StoreOff.register(plugin, proxy, messages, "the database settings in " + StoreConfig.FILE_NAME + " are not usable ("
+                    + e.getMessage() + ")", logger);
             return Optional.empty();
         }
         StoreFeature feature = new StoreFeature(proxy, dataDirectory, messages, logger, config, rewards, secrets, db);
+        feature.useWebServer(web); // before connecting: the receiver opens on the first successful connection
         feature.register(plugin);
         feature.startConnecting();
         logger.info("Store: starting; connecting to the database {} (the webhook opens on {}:{}{} once it is reached){}",
@@ -167,6 +189,9 @@ public final class StoreFeature {
     private static void report(RewardsConfig rewards, Logger logger) {
         for (String problem : rewards.problems()) {
             logger.error("Store: {}: {}", RewardsConfig.FILE_NAME, problem);
+        }
+        for (String warning : rewards.warnings()) {
+            logger.warn("Store: {}: {}", RewardsConfig.FILE_NAME, warning);
         }
         logger.info("Store: {} product reward(s) and {} membership tier(s) in {}", rewards.products().size(),
                 rewards.memberships().size(), RewardsConfig.FILE_NAME);
@@ -209,6 +234,11 @@ public final class StoreFeature {
             }
             return mojang.find(n);
         };
+    }
+
+    /** Serve the webhook on the plugin's shared web server rather than one of its own (D47). Before connecting. */
+    void useWebServer(com.mrgregles.bsp_velocity_additions.web.WebServer web) {
+        this.sharedWeb = web;
     }
 
     void startConnecting() {
@@ -272,7 +302,10 @@ public final class StoreFeature {
     private void openReceiver() {
         StoreConfig.Http http = config.get().http();
         try {
-            receiver = WebhookReceiver.start(http, secrets.webhookSecret(), this::store, this::process, httpThreads, logger);
+            com.mrgregles.bsp_velocity_additions.web.WebServer web = sharedWeb;
+            receiver = web != null
+                    ? WebhookReceiver.attach(web, http, secrets.webhookSecret(), this::store, this::process, logger)
+                    : WebhookReceiver.start(http, secrets.webhookSecret(), this::store, this::process, httpThreads, logger);
             logger.info("Store: webhook receiver listening on {}:{}{}", http.bind(), http.port(), http.path());
         } catch (IOException | RuntimeException | LinkageError e) {
             logger.error("Store: the webhook receiver could not listen on {}:{} ({}); webhooks are lost until the proxy restarts "

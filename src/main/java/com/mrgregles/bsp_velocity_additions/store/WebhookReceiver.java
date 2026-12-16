@@ -1,7 +1,7 @@
 package com.mrgregles.bsp_velocity_additions.store;
 
 import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
+import com.mrgregles.bsp_velocity_additions.web.WebServer;
 import org.slf4j.Logger;
 
 import javax.crypto.Mac;
@@ -9,7 +9,6 @@ import javax.crypto.spec.SecretKeySpec;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
@@ -40,7 +39,8 @@ public final class WebhookReceiver implements AutoCloseable {
         void accept(String eventId);
     }
 
-    private final HttpServer server;
+    private final WebServer web;
+    private final boolean ownsServer;
     private final String path;
     private final int maxBodyBytes;
     private final byte[] secret;
@@ -50,8 +50,9 @@ public final class WebhookReceiver implements AutoCloseable {
     private final AtomicLong lastRejectionLog = new AtomicLong();
     private final AtomicLong rejected = new AtomicLong();
 
-    private WebhookReceiver(HttpServer server, String path, int maxBodyBytes, byte[] secret, Sink sink, AfterStore after, Logger logger) {
-        this.server = server;
+    private WebhookReceiver(WebServer web, boolean ownsServer, String path, int maxBodyBytes, byte[] secret, Sink sink, AfterStore after, Logger logger) {
+        this.web = web;
+        this.ownsServer = ownsServer;
         this.path = path;
         this.maxBodyBytes = maxBodyBytes;
         this.secret = secret;
@@ -62,17 +63,28 @@ public final class WebhookReceiver implements AutoCloseable {
 
     public static WebhookReceiver start(StoreConfig.Http http, String secret, Sink sink, AfterStore after,
                                         ExecutorService executor, Logger logger) throws IOException {
-        HttpServer server = HttpServer.create(new InetSocketAddress(http.bind(), http.port()), 16);
-        WebhookReceiver receiver = new WebhookReceiver(server, http.path(), http.maxBodyBytes(),
+        return attach(WebServer.start(http.bind(), http.port(), executor, logger), true, http, secret, sink, after, logger);
+    }
+
+    /**
+     * On the plugin's shared web server, beside the status endpoint (D47). The webhook keeps its path and answers;
+     * closing it only removes its path.
+     */
+    public static WebhookReceiver attach(WebServer web, StoreConfig.Http http, String secret, Sink sink, AfterStore after,
+                                         Logger logger) {
+        return attach(web, false, http, secret, sink, after, logger);
+    }
+
+    private static WebhookReceiver attach(WebServer web, boolean owns, StoreConfig.Http http, String secret, Sink sink,
+                                          AfterStore after, Logger logger) {
+        WebhookReceiver receiver = new WebhookReceiver(web, owns, http.path(), http.maxBodyBytes(),
                 secret.getBytes(StandardCharsets.UTF_8), sink, after, logger);
-        server.createContext("/", receiver::handle);
-        server.setExecutor(executor);
-        server.start();
+        web.route(http.path(), receiver::handle);
         return receiver;
     }
 
     public int port() {
-        return server.getAddress().getPort();
+        return web.port();
     }
 
     /** The header value Fourthwall sends for this body. */
@@ -183,6 +195,10 @@ public final class WebhookReceiver implements AutoCloseable {
 
     @Override
     public void close() {
-        server.stop(1);
+        if (ownsServer) {
+            web.close();
+        } else {
+            web.unroute(path);
+        }
     }
 }

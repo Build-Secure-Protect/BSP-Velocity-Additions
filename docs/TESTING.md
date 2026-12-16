@@ -280,3 +280,25 @@ Built and unit-tested on 2026-11-19 (version 0.3.0). The tests ran against H2 in
 - [ ] `discord-links.json` and the store orders (`/storeadmin lookup <name>`) are unchanged.
 - [ ] Optional: `[seasonReset] enabled = false`, restart: the log shows `seasonReset.enabled is false`, and a season reset changes nothing on the proxy (each backend still sends its own players off).
 
+
+## 2026-11-27: B18's safeguards (T30), version 0.3.3
+
+**Built and tested:** `StoreSafeguardsTest` has 5 tests, of which 4 failed against the old code. A local load with a broken rewards file gave `Store: OFF: store-rewards.toml is not valid TOML: …`. The owner's live `store-rewards.toml` loads with no problems and no warnings.
+
+**Not yet on the live proxy:**
+- [ ] Install 0.3.3 and restart. The store starts as before: 17 products, no warnings.
+- [ ] Optional: put a deliberate mistake in a copy of the rewards file (for example `lpv` in one command) and run `storeadmin reload`. The console names that product and says what to fix, and the other products still load. Put the good file back and reload.
+
+## 2026-12-16: the website's player count (website request 21, T31), version 0.3.4
+
+**Built and tested:**
+- `StatusEndpointTest` (6): the real HTTP answers, CORS, preflight, 405 and 404, and the count without silent staff.
+- `SharedWebServerTest` (2): the webhook keeps its answers on the shared server, and the store serves its webhook there and leaves the count running when it stops.
+- `StatusConfigTest` (2).
+- A local load answered `GET /status` with `curl`.
+
+**Not yet on the live proxy:**
+- [ ] Install 0.3.4, set `[status] enabled = true`, restart. The log shows `Public player count: on, GET /status on 0.0.0.0:8765 …`. The store's lines are unchanged, including `webhook receiver listening`.
+- [ ] Add the Cloudflare hostname (`docs/STATUS.md`). `https://status.buildsecureprotect.com/status` in a browser shows `{"online":…,"max":…}`, and the number matches the players online.
+- [ ] A Fourthwall test webhook ("Send test notification") is still stored: `Store: webhook ORDER_PLACED … (test) stored`.
+- [ ] The website's counter shows the number once the website conversation sets the URL.
