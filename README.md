@@ -19,6 +19,8 @@ Features, in order of work:
 
 9. **BSP-Core's player and season resets** (built, untested live): the proxy listens on BSP-Core's Redis channel. `/bsp player reset` makes it forget that player's last server; `/bsp season reset` disconnects every player on the network and forgets every last server, so everyone starts at spawn. Discord links and store records are kept. `[playerReset]` and `[seasonReset]` in `config.toml`; contract in `docs/API.md`.
 
+10. **Maintenance mode and a network whitelist** (built, untested live), replacing VelocityWhitelist: `/maintenance on [time]` warns players for 60 seconds, then disconnects everyone without bypass; `/netwhitelist` lets in only the allow list. Changes apply at once, the Staff Panel can switch them over Redis, and the server list shows "Maintenance". Off by default; settings in `access.toml`, setup in [`docs/ACCESS.md`](docs/ACCESS.md).
+
 Companion to the BSP Forge mods on the backends: BSP-Core, BSP-Region Guard, BSP-Teleport, BSP-RankUp and BSP-InventorySync. Anything this plugin needs from them is optional on their side, so a server without a proxy loses nothing.
 
 ## Requirements
@@ -78,6 +80,7 @@ For a headless check, `tools/local_proxy.sh` copies the jar into a local Velocit
 
 ## Documents
 
+- `docs/ACCESS.md`: maintenance mode and the network whitelist, and moving over from VelocityWhitelist.
 - `docs/API.md`: what other plugins and the website may call.
 - `docs/STATUS.md`: the website's player count and its Cloudflare hostname.
 - `docs/STORE.md`: the Fourthwall store.

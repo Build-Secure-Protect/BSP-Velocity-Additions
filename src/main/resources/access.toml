@@ -1,0 +1,49 @@
+# BSP-Velocity Additions: maintenance mode and the network whitelist (decision D48). Replaces VelocityWhitelist:
+# remove that plugin once this is tested, or both will refuse joins.
+#
+# What is switched on (maintenance, the whitelist, the allow list) is not kept here but in access-state.json, written
+# by the plugin. Change it with /maintenance and /netwhitelist (console, or staff with adminPermission) or from the
+# Staff Panel. Every change applies at once.
+#
+# /maintenance reload re-reads this file and messages.toml, except enabled and [redis], which need a restart.
+
+# Off until you switch it on. With enabled = false nothing here checks joins.
+enabled = false
+
+# Players with this permission (in LuckPerms on the proxy) always get in, as do players on the allow list.
+bypassPermission = "bspva.access.bypass"
+# Who may use /maintenance and /netwhitelist (the console always may).
+adminPermission = "bspva.access.admin"
+
+# The allow list the first time the feature starts (before access-state.json exists). After that, use
+# /netwhitelist add <name> and /netwhitelist remove <name>, or the Staff Panel. A name learns its player's UUID
+# at their first join, so a name that later changes hands does not get in.
+startingAllowList = ["bspadmin", "mrgregles"]
+
+# Seconds of warning players without bypass get before maintenance disconnects them (0: at once). At most 600.
+warnSeconds = 60
+
+# During maintenance the server list shows "Maintenance" in red where the player count is (messages.toml listVersion).
+serverList = true
+
+# Refused joins (maintenance or the whitelist only; allowed players never count): maxFailures within windowSeconds
+# block that IP and/or name for lockoutSeconds.
+[lockout]
+enabled = true
+maxFailures = 5
+windowSeconds = 300
+lockoutSeconds = 600
+byIp = true
+byName = true
+
+# The Staff Panel's link (contract in docs/API.md, "Redis: maintenance and the whitelist"). Empty redisHost or
+# redisUser and redisPort = 0 take config.toml's [discord] values. The password is read only from the environment
+# variable BSP_ACCESS_REDIS_PASSWORD, or else BSP_REDIS_PASSWORD; never write it here.
+[redis]
+enabled = true
+redisHost = ""
+redisPort = 0
+redisUser = ""
+commandChannel = "bsp_velocity_additions:access"
+stateChannel = "bsp_velocity_additions:access_state"
+stateKey = "bsp_velocity_additions:access_state"

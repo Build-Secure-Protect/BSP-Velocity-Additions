@@ -3,6 +3,7 @@ package com.mrgregles.bsp_velocity_additions;
 import com.google.inject.Inject;
 import com.mrgregles.bsp_velocity_additions.config.Messages;
 import com.mrgregles.bsp_velocity_additions.config.PluginConfig;
+import com.mrgregles.bsp_velocity_additions.access.AccessFeature;
 import com.mrgregles.bsp_velocity_additions.chat.ChatHistory;
 import com.mrgregles.bsp_velocity_additions.chat.ChatRelayFeature;
 import com.mrgregles.bsp_velocity_additions.discord.DiscordFeature;
@@ -55,7 +56,7 @@ import java.util.Optional;
         id = BspVelocityAdditions.ID,
         name = "BSP-Velocity Additions",
         version = BuildConstants.VERSION,
-        description = "Last server, shared chat, network tab list, join/leave messages, JourneyMap world ids, the Discord bot and the Fourthwall store for the BSP proxy.",
+        description = "Last server, shared chat, network tab list, join/leave messages, JourneyMap world ids, the Discord bot, the Fourthwall store, and maintenance mode with a network whitelist for the BSP proxy.",
         url = "https://github.com/Build-Secure-Protect",
         authors = {"Mrgregles"},
         dependencies = {@Dependency(id = "luckperms", optional = true)}
@@ -75,6 +76,7 @@ public final class BspVelocityAdditions {
     private DiscordFeature discord;
     private PlayerResetFeature playerReset;
     private StoreFeature storeFeature;
+    private AccessFeature access;
     /** The shared web server, when the status endpoint is on (D47); otherwise the store opens its own. */
     private WebServer web;
     private ExecutorService webThreads;
@@ -158,6 +160,7 @@ public final class BspVelocityAdditions {
         } else {
             logger.info("journeyMap.enabled is false; JourneyMap world ids come from the servers, if any");
         }
+        access = AccessFeature.start(this, proxy, dataDirectory, config.discord(), messages, System::getenv, logger).orElse(null);
         discord = DiscordFeature.start(config.discord(), messages, dataDirectory, System::getenv, logger).orElse(null);
         web = startStatus(config.status());
         storeFeature = StoreFeature.start(this, proxy, dataDirectory, System::getenv, messages, logger, web).orElse(null);
@@ -260,6 +263,9 @@ public final class BspVelocityAdditions {
         }
         if (storeFeature != null) {
             storeFeature.stop();
+        }
+        if (access != null) {
+            access.stop();
         }
         if (web != null) {
             web.close();

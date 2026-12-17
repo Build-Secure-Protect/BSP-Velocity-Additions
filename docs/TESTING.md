@@ -302,3 +302,37 @@ Built and unit-tested on 2026-11-19 (version 0.3.0). The tests ran against H2 in
 - [ ] Add the Cloudflare hostname (`docs/STATUS.md`). `https://status.buildsecureprotect.com/status` in a browser shows `{"online":…,"max":…}`, and the number matches the players online.
 - [ ] A Fourthwall test webhook ("Send test notification") is still stored: `Store: webhook ORDER_PLACED … (test) stored`.
 - [ ] The website's counter shows the number once the website conversation sets the URL.
+
+## 2026-12-17: maintenance mode and the network whitelist (T32, D48), version 0.4.0
+
+**Built and tested:**
+- `AccessRulesTest` (10): who gets in, the lockout (5 in 5 minutes, 10 minutes, by IP and name), allowed players never locked out, and times in words.
+- `AccessStateTest` (7): the state survives a restart; the starting allow list is used only once; names learn their UUID; add and remove.
+- `AccessSettingsTest` (4): `access.toml` defaults, Redis falling back to `[discord]`, bad values refused.
+- `AccessFeatureTest` (16): the screens (1B, 2B, the lockout), bypass and the allow list, the 60 s warning (titles, chat, disconnects only players without bypass), calling it off, the time limit, the server list (4A), reload.
+- `AccessCommandsTest` (7) and `AccessRedisTest` (8): the commands, the Staff Panel contract, junk ignored.
+- **Local Velocity (same `velocity.jar` as the live proxy):**
+  - It loaded with maintenance on.
+  - A server-list ping showed version `§cMaintenance` (protocol -1) and the two hover lines.
+  - A Redis stand-in sent `maintenance_off`, then `maintenance_on` with 1 minute. Both were applied and answered with their results.
+  - Maintenance ended by itself after the minute.
+  - The state was published and written to the key.
+- The proxy API check passes.
+
+**Not yet tried with a game client or on the live proxy:**
+- [ ] Install 0.4.0 with VelocityWhitelist still installed. The log shows `Access: off (enabled = false in access.toml)`.
+- [ ] Give staff `bspva.access.bypass` and `bspva.access.admin` (`docs/ACCESS.md` step 2), set `enabled = true`, restart. The log shows `Access: on; …` and `Access: listening on Redis …`. If Redis refuses the user, one error line names what to allow.
+- [ ] `/maintenance` in game as staff answers with the status. As a player without `bspva.access.admin` it is not offered.
+- [ ] `/maintenance on 5m` with a non-staff test account online:
+  - that account gets the "Maintenance in 60 seconds" title and the chat countdown;
+  - staff get one line;
+  - at 0 the test account is disconnected with screen 1B, ending "Back in about 4 minutes.";
+  - staff stay.
+- [ ] The test account trying to rejoin sees screen 1B. The 6th try within 5 minutes shows the lockout screen.
+- [ ] The multiplayer server list (Forge 1.20.1 client) shows red "Maintenance" with the hover lines. Staff can still join from it: note whether the client asks to confirm an incompatible version.
+- [ ] After 5 minutes maintenance ends by itself (`Access: maintenance ended by itself …`), and the test account can join.
+- [ ] `/maintenance on`, then `/maintenance off` within the 60 s: the test account gets "Maintenance was called off" and stays.
+- [ ] `/netwhitelist on`: the test account is refused with screen 2B; `/netwhitelist add <test account>` lets it in; `/netwhitelist remove`, then `off`.
+- [ ] Restart the proxy with maintenance on: still on after the restart.
+- [ ] Remove VelocityWhitelist and restart; everything above still works.
+- [ ] The Staff Panel, once Server Utilities builds its side: its button switches maintenance, and it shows the state.

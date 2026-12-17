@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintenance and Whitelist</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+/* Layout: a brief, then four groups (maintenance screen, whitelist screen, warning, server list), each with three option cards (stacked on a phone) and their messages.toml lines. Dark only: these are game screens. */
+:root {
+  --bg: #0b0e13; --panel: #10151c; --inset: #0c0e12; --line: #2a2f3a;
+  --text: #e6eaf2; --muted: #9aa3b5; --hint: #6f7788;
+  --teal: #19d3b0; --violet: #b58cff; --gold: #ffd23a;
+  --mc-gold: #ffaa00; --mc-white: #ffffff; --mc-gray: #aaaaaa; --mc-aqua: #55ffff; --mc-yellow: #ffff55;
+  --mc: 'VT323', 'Courier New', monospace; --ui: 'IBM Plex Sans', system-ui, sans-serif;
+  color-scheme: dark;
+}
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--ui); font-size: 15px; line-height: 1.5;
+  padding-block: 28px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 1180px; margin: 0 auto; display: grid; gap: 22px; }
+h1 { font-family: var(--mc); font-weight: 400; font-size: 34px; letter-spacing: .5px; margin: 0; color: var(--teal); text-wrap: balance; }
+p { margin: 0; max-width: 72ch; color: var(--muted); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+.card { background: var(--panel); border: 1px solid var(--teal); border-radius: 4px; padding: 14px 14px 16px; display: grid; gap: 12px; min-width: 0; align-content: start; }
+.card header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.card h2 { font-family: var(--mc); font-weight: 400; font-size: 26px; margin: 0; text-transform: uppercase; letter-spacing: 1px; }
+.tag { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border: 1px solid; border-radius: 3px; white-space: nowrap; }
+.tag.a { color: var(--gold); border-color: var(--gold); background: rgba(255,210,58,.12); }
+.tag.b { color: var(--teal); border-color: var(--teal); background: rgba(25,211,176,.12); }
+.tag.c { color: var(--violet); border-color: var(--violet); background: rgba(181,140,255,.12); }
+.screen { background: #2b1d12 repeating-linear-gradient(45deg, #2f2015 0 8px, #2a1c11 8px 16px); border: 1px solid var(--line);
+  min-height: 210px; display: grid; place-content: center; gap: 14px; padding: 18px 12px; text-align: center; font-family: var(--mc); font-size: 22px; line-height: 1.15; }
+.screen .t { color: var(--mc-gray); text-shadow: 2px 2px 0 #2a2a2a; }
+.screen .r { display: grid; gap: 2px; }
+.screen .g { color: var(--mc-gold); text-shadow: 2px 2px 0 #3f2a00; }
+.screen .w { color: var(--mc-white); text-shadow: 2px 2px 0 #3f3f3f; }
+.screen .s { color: var(--mc-gray); text-shadow: 2px 2px 0 #2a2a2a; }
+.screen .q { color: var(--mc-aqua); text-shadow: 2px 2px 0 #153f3f; }
+.screen .bold { font-weight: 700; letter-spacing: .5px; }
+.screen .btn { justify-self: center; margin-top: 6px; padding: 4px 26px; background: #6f6f6f; border: 2px solid #1b1b1b; color: var(--mc-white); font-size: 20px; }
+pre { margin: 0; background: var(--inset); border: 1px solid var(--line); padding: 10px; font-size: 12.5px; line-height: 1.45;
+  white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.note { font-size: 13.5px; color: var(--muted); }
+</style>
+<style>
+h3 { font-family: var(--mc); font-weight: 400; font-size: 28px; margin: 14px 0 0; color: var(--gold); }
+code { font-size: 13px; color: var(--text); }
+.screen .y { color: #ffff55; text-shadow: 2px 2px 0 #3f3f15; }
+.screen .red { color: #ff5555; text-shadow: 2px 2px 0 #3f1515; }
+.mini { min-height: 110px; }
+.world { background: linear-gradient(#6b8fd6 0 55%, #5a8f3c 55% 62%, #6b4a2b 62%); border: 1px solid var(--line); min-height: 300px; position: relative;
+  font-family: var(--mc); font-size: 20px; line-height: 1.15; overflow: hidden; }
+.world .title { position: absolute; inset: 40px 0 auto; text-align: center; }
+.world .title .big { font-size: 40px; color: #ffff55; text-shadow: 3px 3px 0 #3f3f15; }
+.world .title .subt { font-size: 22px; color: #fff; text-shadow: 2px 2px 0 #3f3f3f; }
+.world .chat { position: absolute; left: 6px; bottom: 6px; right: 12%; display: grid; gap: 1px; font-size: 16px; }
+.world .chat span.l { background: rgba(0,0,0,.5); padding: 1px 4px; color: #fff; }
+.world .bar { position: absolute; top: 8px; left: 15%; right: 15%; text-align: center; color: #fff; text-shadow: 2px 2px 0 #3f3f3f; }
+.world .bar i { display: block; height: 6px; margin-top: 3px; background: #3a1a1a; border: 1px solid #000; }
+.world .bar i b { display: block; height: 100%; width: 75%; background: #ffff55; }
+.yl { color: #ffff55; }
+.list { background: #1d1a17 repeating-linear-gradient(45deg, #211d19 0 8px, #1b1815 8px 16px); border: 1px solid var(--line); padding: 10px;
+  font-family: var(--mc); font-size: 20px; line-height: 1.1; min-height: 150px; }
+.entry { display: grid; grid-template-columns: 54px 1fr auto; gap: 8px; align-items: start; }
+.icon { width: 54px; height: 54px; background: linear-gradient(135deg,#3c6e2e,#7a5a33); border: 1px solid #000; }
+.entry .name { color: #fff; }
+.entry .motd { color: #aaa; }
+.entry .right { text-align: right; white-space: nowrap; }
+.hover { margin: 8px 0 0 62px; background: #100010; border: 2px solid #2a0a5e; padding: 4px 6px; display: inline-grid; gap: 1px; color: #aaa; }
+.bars { color: #55ff55; letter-spacing: -2px; }
+.cards.wide { grid-template-columns: 1fr; }
+.cards.wide .list { max-width: 620px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Maintenance and whitelist: what players see</h1>
+  <p>Four things to choose, each with three options. Pick a letter for each (for example "1A 2B 3A 4A"), or mix lines from different options.
+     Every text lives in <code>messages.toml</code> under <code>[access]</code>, and <code>/maintenance reload</code> re-reads it with no restart.
+     <code>&lt;time&gt;</code> is filled in by the proxy, for example "1 h 45 min" or "10 minutes".</p>
+  <h3>1. The maintenance screen</h3>
+  <p>Shown to a player without bypass who joins during maintenance, and to players disconnected when it starts (the heading then says "Disconnected").</p>
+  <div class="cards">
+    <section class="card">
+      <header><h2>A: title, lines, footer</h2><span class="tag a">Your current look</span></header>
+      <div class="screen ">
+        <div class="t">Failed to connect to the server</div>
+        <div class="r"><span class="y">SERVER UNDER MAINTENANCE</span><span>&nbsp;</span><span class="w">We are making improvements to the server.</span><span class="w">Please log in later.</span><span>&nbsp;</span><span class="q">Build Secure Protect</span></div>
+        <div class="btn">Back to server list</div>
+      </div>
+      <pre>[access]
+maintenance = "&lt;yellow&gt;SERVER UNDER MAINTENANCE&lt;newline&gt;&lt;newline&gt;&lt;white&gt;We are making improvements to the server.&lt;newline&gt;Please log in later.&lt;ends&gt;&lt;newline&gt;&lt;newline&gt;&lt;aqua&gt;Build Secure Protect"
+maintenanceEnds = "&lt;newline&gt;&lt;gray&gt;Back in about &lt;time&gt;."</pre>
+      <p class="note">Your VelocityWhitelist screen as it is, with its two spelling slips fixed. The grey time line only appears after <code>/maintenance on 2h</code>.</p>
+    </section>
+    <section class="card">
+      <header><h2>B: branded, with time</h2><span class="tag b">Option</span></header>
+      <div class="screen ">
+        <div class="t">Failed to connect to the server</div>
+        <div class="r"><span class="g bold">Build Secure Protect</span><span>&nbsp;</span><span class="y">Down for maintenance</span><span class="s">We are making improvements to the network.</span><span class="s">Back in about 1 h 45 min.</span><span>&nbsp;</span><span class="q">News and updates on our Discord.</span></div>
+        <div class="btn">Back to server list</div>
+      </div>
+      <pre>[access]
+maintenance = "&lt;gold&gt;&lt;bold&gt;Build Secure Protect&lt;/bold&gt;&lt;newline&gt;&lt;newline&gt;&lt;yellow&gt;Down for maintenance&lt;newline&gt;&lt;gray&gt;We are making improvements to the network.&lt;newline&gt;&lt;ends&gt;&lt;newline&gt;&lt;newline&gt;&lt;aqua&gt;News and updates on our Discord."
+maintenanceEnds = "&lt;gray&gt;Back in about &lt;time&gt;."
+maintenanceNoEnd = "&lt;gray&gt;Please try again later."</pre>
+      <p class="note">Your name first, in the network's gold; the last line tells players where to wait.</p>
+    </section>
+    <section class="card">
+      <header><h2>C: one line</h2><span class="tag c">Option</span></header>
+      <div class="screen ">
+        <div class="t">Failed to connect to the server</div>
+        <div class="r"><span class="y">The network is down for maintenance. Please try again later.</span></div>
+        <div class="btn">Back to server list</div>
+      </div>
+      <pre>[access]
+maintenance = "&lt;yellow&gt;The network is down for maintenance. Please try again later.&lt;ends&gt;"
+maintenanceEnds = " &lt;gray&gt;Back in about &lt;time&gt;."</pre>
+      <p class="note">Short, like the season-reset screen.</p>
+    </section>
+  </div>
+  <h3>2. The whitelist screen and the lockout</h3>
+  <p>Shown to a player not on the allow list while the whitelist is on. The small screen appears after 5 refused joins in 5 minutes, for 10 minutes.</p>
+  <div class="cards">
+    <section class="card">
+      <header><h2>A: title, lines, footer</h2><span class="tag a">Your current look</span></header>
+      <div class="screen ">
+        <div class="t">Failed to connect to the server</div>
+        <div class="r"><span class="red">ACCESS RESTRICTED</span><span>&nbsp;</span><span class="w">This server is whitelisted.</span><span>&nbsp;</span><span class="q">Build Secure Protect</span></div>
+        <div class="btn">Back to server list</div>
+      </div>
+      <div class="screen mini">
+        <div class="t">Failed to connect to the server</div>
+        <div class="r"><span class="red">Too many tries.</span><span class="w">Please wait 10 minutes before joining again.</span></div>
+        <div class="btn">Back to server list</div>
+      </div>
+      <pre>[access]
+whitelist = "&lt;red&gt;ACCESS RESTRICTED&lt;newline&gt;&lt;newline&gt;&lt;white&gt;This server is whitelisted.&lt;newline&gt;&lt;newline&gt;&lt;aqua&gt;Build Secure Protect"
+lockedOut = "&lt;red&gt;Too many tries.&lt;newline&gt;&lt;white&gt;Please wait &lt;time&gt; before joining again."</pre>
+      <p class="note">Your current screen in English, with your footer instead of "Davicit0 Dev". The small screen is the lockout.</p>
+    </section>
+    <section class="card">
+      <header><h2>B: branded, staff only</h2><span class="tag b">Option</span></header>
+      <div class="screen ">
+        <div class="t">Failed to connect to the server</div>
+        <div class="r"><span class="g bold">Build Secure Protect</span><span>&nbsp;</span><span class="red">Staff only right now</span><span class="s">The network is open to staff only at the moment.</span><span class="s">Check our Discord for when it opens.</span></div>
+        <div class="btn">Back to server list</div>
+      </div>
+      <div class="screen mini">
+        <div class="t">Failed to connect to the server</div>
+        <div class="r"><span class="g bold">Build Secure Protect</span><span class="red">Too many tries.</span><span class="s">Please wait 10 minutes before joining again.</span></div>
+        <div class="btn">Back to server list</div>
+      </div>
+      <pre>[access]
+whitelist = "&lt;gold&gt;&lt;bold&gt;Build Secure Protect&lt;/bold&gt;&lt;newline&gt;&lt;newline&gt;&lt;red&gt;Staff only right now&lt;newline&gt;&lt;gray&gt;The network is open to staff only at the moment.&lt;newline&gt;Check our Discord for when it opens."
+lockedOut = "&lt;gold&gt;&lt;bold&gt;Build Secure Protect&lt;/bold&gt;&lt;newline&gt;&lt;red&gt;Too many tries.&lt;newline&gt;&lt;gray&gt;Please wait &lt;time&gt; before joining again."</pre>
+      <p class="note">Matches B of the maintenance screen: says why, and where to look.</p>
+    </section>
+    <section class="card">
+      <header><h2>C: one line</h2><span class="tag c">Option</span></header>
+      <div class="screen ">
+        <div class="t">Failed to connect to the server</div>
+        <div class="r"><span class="red">This network is whitelisted. Only listed players can join.</span></div>
+        <div class="btn">Back to server list</div>
+      </div>
+      <div class="screen mini">
+        <div class="t">Failed to connect to the server</div>
+        <div class="r"><span class="red">Too many tries. Please wait 10 minutes before joining again.</span></div>
+        <div class="btn">Back to server list</div>
+      </div>
+      <pre>[access]
+whitelist = "&lt;red&gt;This network is whitelisted. Only listed players can join."
+lockedOut = "&lt;red&gt;Too many tries. Please wait &lt;time&gt; before joining again."</pre>
+      <p class="note">Matches C of the maintenance screen.</p>
+    </section>
+  </div>
+  <h3>3. The warning before maintenance starts</h3>
+  <p>Players without bypass get 60 seconds' warning, then the maintenance screen.</p>
+  <div class="cards">
+    <section class="card">
+      <header><h2>A: title and chat</h2><span class="tag a">Recommended</span></header>
+      <div class="world"><div class="title"><div class="big">Maintenance</div><div class="subt">in 60 seconds</div></div><div class="chat"><span class="l"><span class="yl">[BSP]</span> Maintenance starts in 60 seconds. You will be disconnected.</span><span class="l"><span class="yl">[BSP]</span> Maintenance starts in 10 seconds.</span></div></div>
+      <pre>[access]
+warnTitle = "&lt;yellow&gt;Maintenance"
+warnSubtitle = "&lt;white&gt;in &lt;time&gt;"
+warnChat = "&lt;yellow&gt;[BSP]&lt;/yellow&gt; &lt;white&gt;Maintenance starts in &lt;time&gt;. You will be disconnected."
+warnChatShort = "&lt;yellow&gt;[BSP]&lt;/yellow&gt; &lt;white&gt;Maintenance starts in &lt;time&gt;."
+# chat at 60, 30, 10, 5, 4, 3, 2, 1 s; the title at 60 and 10 s</pre>
+      <p class="note">Hard to miss. Staff with bypass get one line instead: <code>Maintenance is on; players are disconnected in 60 s.</code></p>
+    </section>
+    <section class="card">
+      <header><h2>B: boss bar countdown</h2><span class="tag b">Option</span></header>
+      <div class="world"><div class="bar">Maintenance in 0:45<i><b></b></i></div><div class="chat"><span class="l"><span class="yl">[BSP]</span> Maintenance starts in 60 seconds. You will be disconnected.</span></div></div>
+      <pre>[access]
+warnBar = "&lt;yellow&gt;Maintenance in &lt;time&gt;"
+warnChat = "&lt;yellow&gt;[BSP]&lt;/yellow&gt; &lt;white&gt;Maintenance starts in &lt;time&gt;. You will be disconnected."
+# the bar drains over 60 s; one chat line at the start</pre>
+      <p class="note">Always visible without covering the middle. It can sit on top of a mod's own boss bar.</p>
+    </section>
+    <section class="card">
+      <header><h2>C: chat only</h2><span class="tag c">Option</span></header>
+      <div class="world"><div class="chat"><span class="l"><span class="yl">[BSP]</span> Maintenance starts in 60 seconds. You will be disconnected.</span><span class="l"><span class="yl">[BSP]</span> Maintenance starts in 30 seconds.</span><span class="l"><span class="yl">[BSP]</span> Maintenance starts in 10 seconds.</span></div></div>
+      <pre>[access]
+warnChat = "&lt;yellow&gt;[BSP]&lt;/yellow&gt; &lt;white&gt;Maintenance starts in &lt;time&gt;. You will be disconnected."
+warnChatShort = "&lt;yellow&gt;[BSP]&lt;/yellow&gt; &lt;white&gt;Maintenance starts in &lt;time&gt;."
+# at 60, 30 and 10 s</pre>
+      <p class="note">The quietest; easy to miss in a busy chat.</p>
+    </section>
+  </div>
+  <h3>4. The server list during maintenance</h3>
+  <p>What players see in the multiplayer list before trying to join. Not yet tried with the Forge client's server list, which adds its own mod-check icon.</p>
+  <div class="cards wide">
+    <section class="card">
+      <header><h2>A: red version text</h2><span class="tag a">Recommended</span></header>
+      <div class="list">
+        <div class="entry"><div class="icon"></div><div><div class="name">Build Secure Protect</div><div class="motd">Welcome to BSP!</div><div class="motd">A survival network for builders</div></div><div class="right"><span style="color:#ff5555">Maintenance</span></div></div>
+        <div class="hover"><span style="color:#ff5555">Down for maintenance</span><span>Back in about 1 h 45 min</span></div>
+      </div>
+      <pre>[access]
+listVersion = "&lt;red&gt;Maintenance"
+listHover = ["&lt;red&gt;Down for maintenance", "&lt;gray&gt;Back in about &lt;time&gt;"]
+# your MOTD plugin keeps both MOTD lines</pre>
+      <p class="note">Shown where the player count and signal bars usually are; hovering shows why. The MOTD is untouched.</p>
+    </section>
+    <section class="card">
+      <header><h2>B: red text and a MOTD line</h2><span class="tag b">Option</span></header>
+      <div class="list">
+        <div class="entry"><div class="icon"></div><div><div class="name">Build Secure Protect</div><div class="motd">Welcome to BSP!</div><div class="motd"><span style="color:#ffff55">Down for maintenance. Back soon!</span></div></div><div class="right"><span style="color:#ff5555">Maintenance</span></div></div>
+        
+      </div>
+      <pre>[access]
+listVersion = "&lt;red&gt;Maintenance"
+listMotdLine2 = "&lt;yellow&gt;Down for maintenance. Back soon!"
+# replaces the MOTD's second line while maintenance is on</pre>
+      <p class="note">Visible without hovering, but overrides your MOTD plugin's second line while maintenance is on.</p>
+    </section>
+    <section class="card">
+      <header><h2>C: hover only</h2><span class="tag c">Option</span></header>
+      <div class="list">
+        <div class="entry"><div class="icon"></div><div><div class="name">Build Secure Protect</div><div class="motd">Welcome to BSP!</div><div class="motd">A survival network for builders</div></div><div class="right"><span style="color:#aaa">0/100</span> <span class="bars">&#9646;&#9646;&#9646;&#9646;&#9646;</span></div></div>
+        <div class="hover"><span style="color:#ffff55">Maintenance: staff only</span></div>
+      </div>
+      <pre>[access]
+listHover = ["&lt;yellow&gt;Maintenance: staff only"]
+# version and count stay normal; only the hover list changes</pre>
+      <p class="note">The smallest change: the list looks normal and only the hover says why joining fails.</p>
+    </section>
+  </div>
+</main>
+</body>
+</html>

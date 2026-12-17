@@ -98,6 +98,11 @@ public final class RespRedis implements KeyValueStore, AutoCloseable {
         command("DEL", key);
     }
 
+    /** PUBLISH on the command connection (the maintenance state for the Staff Panel, D48). */
+    public void publish(String channel, String message) throws IOException {
+        command("PUBLISH", channel, message);
+    }
+
     /** Sends one command; on a broken connection it reconnects and tries once more. */
     synchronized Object command(String... args) throws IOException {
         if (closed) {

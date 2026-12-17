@@ -33,6 +33,55 @@ FriendlyByteBuf encodings: version (byte, 1), kind (Utf: VarInt byte length then
 
 `kick`: the proxy disconnects that player from the network with the reason (no failover to another server) and logs `[server] kicked <name>: <plain reason>`. A player who is no longer online is ignored. Reason JSON it cannot read becomes vanilla's `multiplayer.disconnect.kicked` ("Kicked by an operator"). `[networkKick] enabled = false` in `config.toml` switches the kick off; the channel stays registered and its messages are dropped unread (never passed on to the client), and the sender should then kick the player itself (Server Utilities does so after 3 s).
 
+## Redis: maintenance and the whitelist (task T32, decision D48)
+
+For the Staff Panel (BSP-Server Utilities). On when `enabled = true` and `[redis] enabled = true` in `access.toml`. Redis host, port and user are those in `access.toml` `[redis]`, or else `config.toml` `[discord]`'s. The password is read from `BSP_ACCESS_REDIS_PASSWORD`, or else `BSP_REDIS_PASSWORD`. The Redis user needs: SUBSCRIBE on the command channel, PUBLISH on the state channel, and SET on the state key.
+
+| What | Name (`access.toml` key) | Direction |
+|---|---|---|
+| Commands | `bsp_velocity_additions:access` (`commandChannel`) | panel to proxy, PUBLISH |
+| State | `bsp_velocity_additions:access_state` (`stateChannel`) | proxy to panel, PUBLISH |
+| State, to read at any time | `bsp_velocity_additions:access_state` (`stateKey`) | proxy SETs it with a 180 s expiry; the panel GETs it |
+
+**Commands** are JSON objects, version 1:
+
+```json
+{"v": 1, "id": "c-1734", "kind": "maintenance_on", "minutes": 120, "by": "Greg"}
+```
+
+| `kind` | Extra fields | Does |
+|---|---|---|
+| `maintenance_on` | `minutes` (optional; 0 or missing means no end; at most 10080) | maintenance on, with the 60 s warning to players online |
+| `maintenance_off` | | maintenance off; a warning still running is called off |
+| `whitelist_on`, `whitelist_off` | | the network whitelist on or off (players online stay) |
+| `allow_add` | `name` (a Minecraft name) | puts a player on the allow list |
+| `allow_remove` | `name` (a name or a UUID) | takes them off |
+| `state` | | changes nothing; the state is published again |
+
+- **`id`:** optional, at most 64 characters. It is echoed back in the result.
+- **`by`:** at most 32 characters, logged as `<by> (Staff Panel)`.
+- **Ignored:** any other `v` or `kind`, and anything that is not JSON. Nothing is answered for those.
+- **Who can send them:** anyone who may publish on the command channel can switch maintenance, so Redis' own login and ACL are the protection.
+
+**State** is a JSON object. It is published and written to the key after every change (from a command, the console, or the time limit), when the link (re)connects, and once a minute:
+
+```json
+{"v": 1, "at": 1797518433218,
+ "maintenance": {"on": true, "since": 1797518389178, "until": 1797524689178, "by": "Greg (Staff Panel)", "warningEndsAt": 1797518449178},
+ "whitelist": {"on": false, "since": 0, "by": ""},
+ "allowed": [{"name": "bspadmin", "uuid": "ca49a807-ba03-4ea8-b454-b380460cc095"}],
+ "online": 12, "lockedOut": 0,
+ "result": {"id": "c-1734", "ok": true, "message": "[Access] Maintenance is on for 2 h. Players without bypass are disconnected in 60 seconds."}}
+```
+
+- **Times** are epoch milliseconds.
+- **`maintenance.until`:** 0 means no end. `since`, `until` and `by` are 0 or empty while maintenance is off.
+- **`warningEndsAt`:** when the warning before maintenance ends; 0 when none is running. The state is published again the moment the warning ends and players are disconnected.
+- **`uuid`** is empty until that player's first join.
+- **`result`** is only in the one publish that answers a command other than `state`, with the command's `id` (empty if it had none). `ok` is false when nothing changed, for example "Maintenance is already on", or for a bad name. `message` is the reply staff would see, in plain text.
+- **Extending a time limit:** `maintenance_on` while maintenance is on changes nothing. Send `maintenance_off`, then `maintenance_on` with the new time. Anyone without bypass who joined in between gets the warning again.
+- **A stopped proxy:** the key expires 3 minutes after the last state, so the panel can tell that the proxy stopped reporting.
+
 ## HTTP: the public player count (website request 21, decision D47)
 
 `GET /status` (`status.path` in `config.toml`) on the plugin's web server, the same one that receives Fourthwall's webhook (`[http]` in `store.toml`, 0.0.0.0:8765 in the proxy's container). Off by default (`status.enabled`). Public through Cloudflare at `https://status.buildsecureprotect.com/status` (setup in `docs/STATUS.md`).

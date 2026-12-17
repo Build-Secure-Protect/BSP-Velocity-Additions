@@ -165,3 +165,48 @@ storeOff = "<red>[Store]</red> <yellow>The store is off: <reason>. Fix it and re
 # starting, sent by BSP-Core; kickNoNumber is only for a BSP-Core too old to send it.
 kick = "<gold>Season <season> has begun! Everyone starts over. Log in again to get your fresh Shatter Totem."
 kickNoNumber = "<gold>A new season has begun! Everyone starts over. Log in again to get your fresh Shatter Totem."
+
+[access]
+# Maintenance and the network whitelist (decision D48; looks 1B, 2B, 3A and 4A of tools/preview/access_mockups.html).
+# /maintenance reload re-reads this section with no restart. <time> is filled in, for example "1 h 45 min".
+# The screen a player gets when joining during maintenance, or when disconnected as it starts. <ends> is
+# maintenanceEnds when a time limit was set (/maintenance on 2h), maintenanceNoEnd otherwise.
+maintenance = "<gold><bold>Build Secure Protect</bold><newline><newline><yellow>Down for maintenance<newline><gray>We are making improvements to the network.<newline><ends><newline><newline><aqua>News and updates on our Discord."
+maintenanceEnds = "<gray>Back in about <time>."
+maintenanceNoEnd = "<gray>Please try again later."
+# The screen for a player not on the allow list while the whitelist is on.
+whitelist = "<gold><bold>Build Secure Protect</bold><newline><newline><red>Staff only right now<newline><gray>The network is open to staff only at the moment.<newline>Check our Discord for when it opens."
+# After too many refused joins (access.toml [lockout]).
+lockedOut = "<gold><bold>Build Secure Protect</bold><newline><red>Too many tries.<newline><gray>Please wait <time> before joining again."
+# The warning before maintenance starts, to players without bypass: the title at the start and at 10 s, warnChat at the
+# start, warnChatShort at 30, 10, 5, 4, 3, 2 and 1 s.
+warnTitle = "<yellow>Maintenance"
+warnSubtitle = "<white>in <time>"
+warnChat = "<yellow>[BSP]</yellow> <white>Maintenance starts in <time>. You will be disconnected."
+warnChatShort = "<yellow>[BSP]</yellow> <white>Maintenance starts in <time>."
+# To players without bypass when maintenance is switched off during the warning.
+warnCancelled = "<yellow>[BSP]</yellow> <white>Maintenance was called off. You can keep playing."
+# To online staff (allow list or bypass) when maintenance is switched on; they stay.
+warnStaff = "<gold>[Access]</gold> <white>Maintenance is on; players without bypass are disconnected in <time>."
+# The server list during maintenance: red text where the player count is, and the lines shown on hover (one per <newline>).
+listVersion = "<red>Maintenance"
+listHover = "<red>Down for maintenance<newline><ends>"
+# Replies to /maintenance and /netwhitelist (and the Staff Panel's results).
+staffOn = "<gold>[Access]</gold> <white>Maintenance is on<for>. Players without bypass are disconnected in <time>."
+staffAlreadyOn = "<gold>[Access]</gold> <gray>Maintenance is already on."
+staffOff = "<gold>[Access]</gold> <white>Maintenance is off. Everyone can join again."
+staffAlreadyOff = "<gold>[Access]</gold> <gray>Maintenance is already off."
+staffWhitelist = "<gold>[Access]</gold> <white>The network whitelist is <state>."
+staffWhitelistAlready = "<gold>[Access]</gold> <gray>The network whitelist is already <state>."
+staffAdded = "<gold>[Access]</gold> <white><name> is on the allow list."
+staffAlreadyListed = "<gold>[Access]</gold> <gray><name> is already on the allow list."
+staffRemoved = "<gold>[Access]</gold> <white><name> is off the allow list."
+staffNotListed = "<gold>[Access]</gold> <gray><name> is not on the allow list."
+staffList = "<gold>[Access]</gold> <white>Allow list (<count>): <names>"
+staffStatus = "<gold>[Access]</gold> <white>Maintenance: <maintenance>. Whitelist: <whitelist>. Allow list: <count> player(s). Locked out now: <locked>."
+staffBadName = "<gold>[Access]</gold> <red>That is not a Minecraft name."
+staffBadTime = "<gold>[Access]</gold> <red>Times look like 30m, 2h, 1h30m or 1d (at least a minute, at most 7 days)."
+staffReloaded = "<gold>[Access]</gold> <white>Re-read access.toml and messages.toml."
+staffReloadFailed = "<gold>[Access]</gold> <red><reason>. The old settings stay."
+staffUsageMaintenance = "<gold>[Access]</gold> <gray>Usage: /maintenance on [time, e.g. 30m or 2h] | off | status | reload"
+staffUsageWhitelist = "<gold>[Access]</gold> <gray>Usage: /netwhitelist on | off | add \\<name> | remove \\<name> | list"

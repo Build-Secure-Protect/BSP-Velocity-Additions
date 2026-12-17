@@ -4,6 +4,21 @@ All notable changes to BSP-Velocity Additions. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
+### Added
+- **Maintenance mode and a network whitelist (task T32, decision D48), replacing the VelocityWhitelist plugin.** Every change takes effect at once, with no restart.
+  - **Maintenance:** players without bypass get 60 seconds' warning (a title and chat lines), then are disconnected. Anyone joining sees the maintenance screen. Staff stay. `/maintenance on 2h` sets a time limit, after which it switches off by itself. It stays on through a proxy restart.
+  - **Whitelist:** `/netwhitelist on` lets in only the allow list. Players already online are not disconnected.
+  - **Who gets in:** anyone on the allow list, or with the permission `bspva.access.bypass`. A name on the list learns its player's UUID at their first join, so a name that later changes hands is not let in.
+  - **Lockout:** 5 refused joins in 5 minutes block that IP and name for 10 minutes. Allowed players never count.
+  - **Server list:** during maintenance, "Maintenance" shows in red where the player count usually is, with the reason on hover. The MOTD is untouched.
+  - **Commands:** `/maintenance on [time] | off | status | reload` (alias `/bspmaintenance`) and `/netwhitelist on | off | add | remove | list`, for the console or `bspva.access.admin`.
+  - **The Staff Panel** can switch all of this and read the state over Redis. The contract is in `docs/API.md`, "Redis: maintenance and the whitelist".
+  - **Files:** `access.toml` (settings; `enabled = false` by default), `access-state.json` (what is switched on, written by the plugin), and `[access]` in `messages.toml`, with looks 1B, 2B, 3A and 4A of `tools/preview/access_mockups.html`. `/maintenance reload` re-reads the settings and texts.
+  - **Setup:** `docs/ACCESS.md`.
+  - **Not tested live** or with a game client. A local proxy was tested: the server list, and panel commands sent through a Redis stand-in, including the time limit.
+
 ## [0.3.4] - 2026-12-16
 
 ### Added
